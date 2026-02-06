@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Ventas - Pollería</title>
+    <style>
+        /* ========================================
+           ESTILOS GENERALES
+           Diseño limpio con colores neutros (blanco, negro, grises)
+           Adaptable a computadoras, tablets y celulares
+        ======================================== */
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f5f5;
+            color: #222;
+            min-height: 100vh;
+        }
+
+        /* --- Encabezado principal --- */
+        header {
+            background-color: #1a1a1a;
+            color: #fff;
+            text-align: center;
+            padding: 24px 16px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+
+        header h1 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        header p {
+            font-size: 0.9rem;
+            color: #aaa;
+            margin-top: 4px;
+        }
+
+        /* --- Contenedor principal --- */
+        .contenedor {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px 16px 100px;
+        }
+
+        /* --- Secciones de categorías --- */
+        .seccion {
+            margin-bottom: 28px;
+        }
+
+        .seccion-titulo {
+            background-color: #333;
+            color: #fff;
+            padding: 12px 20px;
+            border-radius: 8px 8px 0 0;
+            font-size: 1.1rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .seccion-titulo .icono {
+            font-size: 1.3rem;
+        }
+
+        /* --- Cuadrícula de productos --- */
+        .productos-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 1px;
+            background-color: #ddd;
+            border: 1px solid #ddd;
+            border-top: none;
+            border-radius: 0 0 8px 8px;
+            overflow: hidden;
+        }
+
+        /* --- Cada producto individual --- */
+        .producto {
+            background-color: #fff;
+            padding: 14px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            transition: background-color 0.2s;
+        }
+
+        .producto:hover {
+            background-color: #fafafa;
+        }
+
+        /* Información del producto: nombre y precio */
+        .producto-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .producto-nombre {
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: #222;
+        }
+
+        .producto-precio {
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 2px;
+        }
+
+        /* Campo de entrada para la cantidad */
+        .producto input {
+            width: 70px;
+            padding: 10px 8px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 1rem;
+            text-align: center;
+            transition: border-color 0.2s;
+            background-color: #fafafa;
+        }
+
+        .producto input:focus {
+            outline: none;
+            border-color: #333;
+            background-color: #fff;
+        }
+
+        /* Resaltar campos que tienen valor mayor a 0 */
+        .producto input.tiene-valor {
+            border-color: #1a1a1a;
+            background-color: #fff;
+            font-weight: 600;
+        }
+
+        /* --- Botón de calcular --- */
+        .boton-calcular {
+            display: block;
+            width: 100%;
+            max-width: 400px;
+            margin: 30px auto;
+            padding: 16px 32px;
+            background-color: #1a1a1a;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+            letter-spacing: 0.5px;
+        }
+
+        .boton-calcular:hover {
+            background-color: #333;
+        }
+
+        .boton-calcular:active {
+            transform: scale(0.98);
+        }
+
+        /* --- Panel de resultados --- */
+        .resultados {
+            display: none;
+            max-width: 600px;
+            margin: 0 auto 30px;
+            background-color: #fff;
+            border: 2px solid #1a1a1a;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+        }
+
+        .resultados.visible {
+            display: block;
+            animation: aparecer 0.3s ease-out;
+        }
+
+        @keyframes aparecer {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .resultados-encabezado {
+            background-color: #1a1a1a;
+            color: #fff;
+            padding: 16px 20px;
+            text-align: center;
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        .resultados-cuerpo {
+            padding: 20px;
+        }
+
+        /* Total de ganancia */
+        .total-ganancia {
+            text-align: center;
+            padding: 20px;
+            border-bottom: 1px solid #eee;
+            margin-bottom: 16px;
+        }
+
+        .total-ganancia .etiqueta {
+            font-size: 0.9rem;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .total-ganancia .monto {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #1a1a1a;
+            margin-top: 4px;
+        }
+
+        /* Resumen de pollos consumidos */
+        .resumen-pollos {
+            background-color: #f9f9f9;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+
+        .resumen-pollos h3 {
+            font-size: 0.95rem;
+            color: #333;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .resumen-pollos .detalle {
+            font-size: 0.9rem;
+            color: #444;
+            line-height: 1.8;
+        }
+
+        .resumen-pollos .detalle strong {
+            color: #1a1a1a;
+        }
+
+        .pollos-total {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #1a1a1a;
+            text-align: center;
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 1px solid #ddd;
+        }
+
+        /* Desglose de ventas por categoría */
+        .desglose {
+            margin-top: 16px;
+        }
+
+        .desglose h3 {
+            font-size: 0.95rem;
+            color: #333;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .desglose-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            font-size: 0.88rem;
+            color: #444;
+        }
+
+        .desglose-item.subtotal {
+            font-weight: 600;
+            color: #1a1a1a;
+            border-top: 1px solid #eee;
+            padding-top: 8px;
+            margin-top: 4px;
+        }
+
+        /* --- Botón de limpiar --- */
+        .boton-limpiar {
+            display: block;
+            width: 100%;
+            max-width: 400px;
+            margin: 16px auto 0;
+            padding: 12px 24px;
+            background-color: #fff;
+            color: #666;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .boton-limpiar:hover {
+            border-color: #999;
+            color: #333;
+        }
+
+        /* ========================================
+           DISEÑO RESPONSIVO
+        ======================================== */
+
+        /* Tablets (768px o menos) */
+        @media (max-width: 768px) {
+            header h1 {
+                font-size: 1.3rem;
+            }
+
+            .productos-grid {
+                grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            }
+
+            .total-ganancia .monto {
+                font-size: 2rem;
+            }
+        }
+
+        /* Celulares (480px o menos) */
+        @media (max-width: 480px) {
+            header {
+                padding: 16px 12px;
+            }
+
+            header h1 {
+                font-size: 1.1rem;
+            }
+
+            .contenedor {
+                padding: 12px 10px 80px;
+            }
+
+            .productos-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .producto {
+                padding: 12px;
+            }
+
+            .producto-nombre {
+                font-size: 0.88rem;
+            }
+
+            .producto input {
+                width: 60px;
+                padding: 8px 6px;
+            }
+
+            .boton-calcular {
+                font-size: 1rem;
+                padding: 14px 24px;
+            }
+
+            .total-ganancia .monto {
+                font-size: 1.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== ENCABEZADO ===== -->
+    <header>
+        <h1>🍗 CALCULADORA DE VENTAS DIARIAS</h1>
+        <p>Ingresa la cantidad vendida de cada producto</p>
+    </header>
+
+    <div class="contenedor">
+
+        <!-- ===========================
+             SECCIÓN 1: POLLOS Y COMBOS
+             Estos productos cuentan para el cálculo de pollos enteros
+        ============================ -->
+        <div class="seccion">
+            <div class="seccion-titulo">
+                <span class="icono">🍗</span> Pollos y Combos
+            </div>
+            <div class="productos-grid">
+                <!-- Cada producto tiene: id único, precio (data-precio) y fracción de pollo (data-pollo) -->
+                <div class="producto">
+                    <div class="producto-info">
+                        <div class="producto-nombre">Pollo Entero</div>
+                        <div class="producto-precio">S/ 75.00</div>
+                    </div>
+                    <input type="number" id="pollo_entero" data-precio="75" data-pollo="1" min="0" value="0" placeholder="0">
+                </div>
+                <div class="producto">
+                    <div class="producto-info">
+                        <div class="producto-nombre">Medio Pollo</div>
+                        <div class="producto-precio">S/ 40.00</div>
+                    </div>
+                    <input type="number" id="medio_pollo" data-precio="40" data-pollo="0.5" min="0" value="0" placeholder="0">
+                </div>
+                <div class="producto">
+                    <div class="producto-info">
+                        <div class="producto-nombre">Cuarto de Pollo</div>
+                        <div class="producto-precio">S/ 20.00</div>
+                    </div>
+                    <input type="number" id="cuarto_pollo" data-precio="20" data-pollo="0.25" min="0" value="0" placeholder="0">
+                </div>
+                <div class="producto">
+                    <div class="producto-info">
+                        <div class="producto-nombre">Cuarto de Pollo + Chaufa</div>
+                        <div class="producto-precio">S/ 22.00</div>
+                    </div>
+                    <input type="number" id="cuarto_pollo_chaufa" data-precio="22" data-pollo="0.25" min="0" value="0" placeholder="0">
+                </div>
+                <div class="producto">
+                    <div class="producto-info">
+                        <div class="producto-nombre">Octavo de Pollo a la Brasa</div>
+                        <div class="producto-precio">S/ 11.00</div>
+                    </div>
+                    <input type="number" id="octavo_pollo" data-precio="11" data-pollo="0.125" min="0" value="0" placeholder="0">
+                </div>
+                <div class="producto">
+                    <div class="producto-info">
+                        <div class="producto-nombre">Octavo de Pollo + Chaufa</div>
+                        <div class="producto-precio">S/ 13.00</div>
+                    </div>
+                    <input type="number" id="octavo_pollo_chaufa" data-precio="13" data-pollo="0.125" min="0" value="0" placeholder="0">
+                </div>
+            </div>
+        </div>
+
+        <!-- ===========================
+             SECCIÓN 2: ACOMPAÑAMIENTOS
+             Porciones y guarniciones adicionales
+        ============================ -->
+        <div class="seccion">
+            <div class="seccion-titulo">
+                <span class="icono">🥗</span> Acompañamientos
+            </div>
+            <div class="productos-grid">
+                <!-- Chaufas juntos -->
+                <div class="producto">
+                    <div class="producto-info">
+                        <div class="producto-nombre">Chaufa</div>
+                        <div class="producto-precio">S/ 12.00</div>
+                    </div>
+                    <input type="number" id="chaufa_12" data-precio="12" min="0" value="0" placeholder="0">
+                </div>
+                <div class="producto">
+                    <div class="producto-info">
+                        <div class="producto-nombre">Chaufa</div>
+                        <div class="producto-precio">S/ 6.00</div>
+                    </div>
+                    <input type="number" id="chaufa_6" data-precio="6" min="0" value="0" placeholder="0">
+                </div>
+                <!-- Porción de papa y ensalada -->
+                <div class="producto">
+                    <div class="producto-info">
+                        <div class="producto-nombre">Porción de Papa</div>
+                        <div class="producto-precio">S/ 8.00</div>
+                    </div>
+                    <input type="number" id="papa_8" data-precio="8" min="0" value="0" placeholder="0">
+                </div>
+                <div class="producto">
+                    <div class="producto-info">
+                        <div class="producto-nombre">Porción de Ensalada</div>
+                        <div class="producto-precio">S/ 13.00</div>
+                    </div>
+                    <input type="number" id="ensalada" data-precio="13" min="0" value="0" placeholder="0">
+                </div>
+            </div>
+        </div>
+
+        <!-- ===========================
+             SECCIÓN 3: BEBIDAS
+             Refrescos, gaseosas y aguas
+        ============================ -->
+        <div class="seccion">
+            <div class="seccion-titulo">
+                <span class="icono">🥤</span> Bebidas
+            </div>
+            <div class="productos-grid">
+                <div class="producto">
+                    <div class="producto-info">
+                        <div class="producto-nombre">Jarra de Refresco</div>
+                        <div class="producto-precio">S/ 12.00</div>
+                    </div>
+                    <input type="number" id="jarra_refresco" data-precio="12" min="0" value="0" placeholder="0">
+                </div>
+                <div class="producto">
+                    <div class="producto-info">
+                        <div class="producto-nombre">Media Jarra de Refresco</div>
+                        <div class="producto-precio">S/ 6.00</div>
+                    </div>
+                    <input type="number" id="media_jarra" data-precio="6" min="0" value="0" placeholder="0">
+                </div>
+                <div class="producto">
+                    <div class="producto-info">
+                        <div class="producto-nombre">Vaso de Refresco</div>
+                        <div class="producto-precio">S/ 2.00</div>
+                    </div>
+                    <input type="number" id="vaso_refresco" data-precio="2" min="0" value="0" placeholder="0">
+                </div>
+                <div class="producto">
+                    <div class="producto-info">
+                        <div class="producto-nombre">Gaseosa Gordita</div>
+                        <div class="producto-precio">S/ 6.00</div>
+                    </div>
+                    <input type="number" id="gaseosa_gordita" data-precio="6" min="0" value="0" placeholder="0">
+                </div>
+                <div class="producto">
+                    <div class="producto-info">
+                        <div class="producto-nombre">Gaseosa Personal</div>
+                        <div class="producto-precio">S/ 4.00</div>
+                    </div>
+                    <input type="number" id="gaseosa_personal" data-precio="4" min="0" value="0" placeholder="0">
+                </div>
+                <div class="producto">
+                    <div class="producto-info">
+                        <div class="producto-nombre">Agua Andina</div>
+                        <div class="producto-precio">S/ 3.00</div>
+                    </div>
+                    <input type="number" id="agua_andina" data-precio="3" min="0" value="0" placeholder="0">
+                </div>
+                <div class="producto">
+                    <div class="producto-info">
+                        <div class="producto-nombre">Agua Manantial</div>
+                        <div class="producto-precio">S/ 2.00</div>
+                    </div>
+                    <input type="number" id="agua_manantial" data-precio="2" min="0" value="0" placeholder="0">
+                </div>
+                <div class="producto">
+                    <div class="producto-info">
+                        <div class="producto-nombre">Gaseosa 1 Litro</div>
+                        <div class="producto-precio">S/ 8.00</div>
+                    </div>
+                    <input type="number" id="gaseosa_litro" data-precio="8" min="0" value="0" placeholder="0">
+                </div>
+                <div class="producto">
+                    <div class="producto-info">
+                        <div class="producto-nombre">Gaseosa 1.5 Litros</div>
+                        <div class="producto-precio">S/ 10.00</div>
+                    </div>
+                    <input type="number" id="gaseosa_litro_medio" data-precio="10" min="0" value="0" placeholder="0">
+                </div>
+                <div class="producto">
+                    <div class="producto-info">
+                        <div class="producto-nombre">Gaseosa 2.25 Litros</div>
+                        <div class="producto-precio">S/ 13.00</div>
+                    </div>
+                    <input type="number" id="gaseosa_grande" data-precio="13" min="0" value="0" placeholder="0">
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== BOTÓN PARA CALCULAR ===== -->
+        <button class="boton-calcular" onclick="calcularVentas()">📊 CALCULAR VENTAS DEL DÍA</button>
+
+        <!-- ===========================
+             PANEL DE RESULTADOS
+             Se muestra después de presionar "Calcular"
+        ============================ -->
+        <div class="resultados" id="panelResultados">
+            <div class="resultados-encabezado">📋 RESUMEN DE VENTAS DEL DÍA</div>
+            <div class="resultados-cuerpo">
+
+                <!-- Total de ganancia del día -->
+                <div class="total-ganancia">
+                    <div class="etiqueta">Ganancia Total del Día</div>
+                    <div class="monto" id="totalGanancia">S/ 0.00</div>
+                </div>
+
+                <!-- Resumen de pollos consumidos -->
+                <div class="resumen-pollos" id="resumenPollos">
+                    <h3>🍗 Pollos Consumidos</h3>
+                    <div class="detalle" id="detallePollos"></div>
+                    <div class="pollos-total" id="totalPollos"></div>
+                </div>
+
+                <!-- Desglose detallado por producto -->
+                <div class="desglose" id="desglose">
+                    <h3>📝 Desglose de Ventas</h3>
+                    <div id="listaDesglose"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== BOTÓN PARA LIMPIAR TODO ===== -->
+        <button class="boton-limpiar" onclick="limpiarTodo()">🗑️ Limpiar y empezar de nuevo</button>
+
+    </div>
+
+    <script>
+        // ========================================
+        // LÓGICA PRINCIPAL DE LA CALCULADORA
+        // ========================================
+
+        /**
+         * FUNCIÓN PRINCIPAL: calcularVentas()
+         * Se ejecuta al presionar el botón "Calcular".
+         * 1. Recorre todos los inputs de productos
+         * 2. Multiplica cantidad × precio de cada uno
+         * 3. Suma todo para obtener la ganancia total
+         * 4. Calcula cuántos pollos enteros se consumieron
+         * 5. Muestra los resultados en el panel
+         */
+        function calcularVentas() {
+            // Obtener todos los campos de entrada de cantidad
+            var inputs = document.querySelectorAll('.producto input');
+
+            // Variables para acumular los totales
+            var totalGeneral = 0;
+
+            // Variables para el desglose por categoría
+            var desglosePollos = [];    // Productos de pollo vendidos
+            var desgloseAcomp = [];     // Acompañamientos vendidos
+            var desgloseBebidas = [];   // Bebidas vendidas
+            var subtotalPollos = 0;
+            var subtotalAcomp = 0;
+            var subtotalBebidas = 0;
+
+            // ========================================
+            // CÁLCULO DE POLLOS CONSUMIDOS
+            // Usamos "octavos" como unidad base:
+            //   1 pollo entero  = 8 octavos
+            //   1 medio pollo   = 4 octavos
+            //   1 cuarto        = 2 octavos
+            //   1 octavo        = 1 octavo
+            // ========================================
+            var totalOctavos = 0;
+
+            // Recorrer cada input y hacer los cálculos
+            inputs.forEach(function(input) {
+                // Obtener la cantidad ingresada (si está vacío, se toma como 0)
+                var cantidad = parseInt(input.value) || 0;
+
+                // Obtener el precio del atributo data-precio
+                var precio = parseFloat(input.getAttribute('data-precio'));
+
+                // Calcular el subtotal de este producto
+                var subtotal = cantidad * precio;
+
+                // Sumar al total general
+                totalGeneral += subtotal;
+
+                // Si se vendió al menos 1 unidad, agregarlo al desglose
+                if (cantidad > 0) {
+                    // Obtener el nombre del producto desde el HTML
+                    var nombre = input.closest('.producto').querySelector('.producto-nombre').textContent;
+
+                    // Determinar a qué categoría pertenece este producto
+                    var seccionTitulo = input.closest('.seccion').querySelector('.seccion-titulo').textContent.trim();
+
+                    // Crear el objeto con la info del producto vendido
+                    var item = {
+                        nombre: nombre,
+                        cantidad: cantidad,
+                        precio: precio,
+                        subtotal: subtotal
+                    };
+
+                    // Clasificar en la categoría correcta
+                    if (seccionTitulo.indexOf('Pollos') !== -1) {
+                        desglosePollos.push(item);
+                        subtotalPollos += subtotal;
+                    } else if (seccionTitulo.indexOf('Acomp') !== -1) {
+                        desgloseAcomp.push(item);
+                        subtotalAcomp += subtotal;
+                    } else {
+                        desgloseBebidas.push(item);
+                        subtotalBebidas += subtotal;
+                    }
+
+                    // Si este producto contiene pollo, sumar los octavos equivalentes
+                    var fraccionPollo = parseFloat(input.getAttribute('data-pollo'));
+                    if (!isNaN(fraccionPollo) && fraccionPollo > 0) {
+                        // Convertir la fracción de pollo a octavos y multiplicar por cantidad
+                        totalOctavos += cantidad * (fraccionPollo * 8);
+                    }
+                }
+            });
+
+            // ========================================
+            // CONVERTIR OCTAVOS A POLLOS ENTEROS + RESTO
+            // Ejemplo: 22 octavos = 2 pollos + 6 octavos restantes
+            //          6 octavos  = 1 medio + 1 cuarto
+            // ========================================
+            var pollosEnteros = Math.floor(totalOctavos / 8);    // Pollos completos
+            var resto = totalOctavos % 8;                         // Octavos sobrantes
+            var medios = Math.floor(resto / 4);                   // Medios pollos del resto
+            resto = resto % 4;
+            var cuartos = Math.floor(resto / 2);                  // Cuartos del resto
+            var octavos = resto % 2;                              // Octavos finales
+
+            // ========================================
+            // MOSTRAR LOS RESULTADOS EN EL PANEL
+            // ========================================
+
+            // 1. Mostrar el total de ganancia
+            document.getElementById('totalGanancia').textContent = 'S/ ' + totalGeneral.toFixed(2);
+
+            // 2. Mostrar el resumen de pollos consumidos
+            var detallePollosHTML = '';
+
+            // Mostrar cuántas unidades de cada tipo de corte se vendieron
+            desglosePollos.forEach(function(item) {
+                detallePollosHTML += '<div>' + item.cantidad + 'x ' + item.nombre + '</div>';
+            });
+
+            // Si no se vendió ningún pollo, mostrar mensaje
+            if (desglosePollos.length === 0) {
+                detallePollosHTML = '<div style="color:#999;">No se vendieron productos de pollo hoy.</div>';
+            }
+
+            document.getElementById('detallePollos').innerHTML = detallePollosHTML;
+
+            // Mostrar el total de pollos consumidos de forma legible
+            var textoPollos = '';
+            var partesPollo = []; // Arreglo para construir el texto
+
+            if (pollosEnteros > 0) {
+                partesPollo.push(pollosEnteros + (pollosEnteros === 1 ? ' pollo entero' : ' pollos enteros'));
+            }
+            if (medios > 0) {
+                partesPollo.push(medios + (medios === 1 ? ' medio' : ' medios'));
+            }
+            if (cuartos > 0) {
+                partesPollo.push(cuartos + (cuartos === 1 ? ' cuarto' : ' cuartos'));
+            }
+            if (octavos > 0) {
+                partesPollo.push(octavos + (octavos === 1 ? ' octavo' : ' octavos'));
+            }
+
+            // Unir las partes con comas y "y" al final
+            if (partesPollo.length === 0) {
+                textoPollos = 'No se consumieron pollos hoy';
+            } else if (partesPollo.length === 1) {
+                textoPollos = 'Total: ' + partesPollo[0];
+            } else {
+                // Unir todos excepto el último con ", " y agregar " y " antes del último
+                var ultimaParte = partesPollo.pop();
+                textoPollos = 'Total: ' + partesPollo.join(', ') + ' y ' + ultimaParte;
+            }
+
+            document.getElementById('totalPollos').textContent = textoPollos;
+
+            // 3. Mostrar el desglose detallado de ventas
+            var desgloseHTML = '';
+
+            // Sección de pollos en el desglose
+            if (desglosePollos.length > 0) {
+                desgloseHTML += '<div style="font-weight:600; margin-top:8px; color:#333;">🍗 Pollos:</div>';
+                desglosePollos.forEach(function(item) {
+                    desgloseHTML += '<div class="desglose-item">';
+                    desgloseHTML += '<span>' + item.cantidad + 'x ' + item.nombre + ' (S/' + item.precio.toFixed(2) + ' c/u)</span>';
+                    desgloseHTML += '<span>S/ ' + item.subtotal.toFixed(2) + '</span>';
+                    desgloseHTML += '</div>';
+                });
+                desgloseHTML += '<div class="desglose-item subtotal"><span>Subtotal Pollos</span><span>S/ ' + subtotalPollos.toFixed(2) + '</span></div>';
+            }
+
+            // Sección de acompañamientos en el desglose
+            if (desgloseAcomp.length > 0) {
+                desgloseHTML += '<div style="font-weight:600; margin-top:12px; color:#333;">🥗 Acompañamientos:</div>';
+                desgloseAcomp.forEach(function(item) {
+                    desgloseHTML += '<div class="desglose-item">';
+                    desgloseHTML += '<span>' + item.cantidad + 'x ' + item.nombre + ' (S/' + item.precio.toFixed(2) + ' c/u)</span>';
+                    desgloseHTML += '<span>S/ ' + item.subtotal.toFixed(2) + '</span>';
+                    desgloseHTML += '</div>';
+                });
+                desgloseHTML += '<div class="desglose-item subtotal"><span>Subtotal Acompañamientos</span><span>S/ ' + subtotalAcomp.toFixed(2) + '</span></div>';
+            }
+
+            // Sección de bebidas en el desglose
+            if (desgloseBebidas.length > 0) {
+                desgloseHTML += '<div style="font-weight:600; margin-top:12px; color:#333;">🥤 Bebidas:</div>';
+                desgloseBebidas.forEach(function(item) {
+                    desgloseHTML += '<div class="desglose-item">';
+                    desgloseHTML += '<span>' + item.cantidad + 'x ' + item.nombre + ' (S/' + item.precio.toFixed(2) + ' c/u)</span>';
+                    desgloseHTML += '<span>S/ ' + item.subtotal.toFixed(2) + '</span>';
+                    desgloseHTML += '</div>';
+                });
+                desgloseHTML += '<div class="desglose-item subtotal"><span>Subtotal Bebidas</span><span>S/ ' + subtotalBebidas.toFixed(2) + '</span></div>';
+            }
+
+            // Si no se vendió nada, mostrar un mensaje
+            if (desglosePollos.length === 0 && desgloseAcomp.length === 0 && desgloseBebidas.length === 0) {
+                desgloseHTML = '<div style="text-align:center; color:#999; padding:20px;">No se registraron ventas.</div>';
+            }
+
+            document.getElementById('listaDesglose').innerHTML = desgloseHTML;
+
+            // Hacer visible el panel de resultados y desplazar hacia él
+            var panel = document.getElementById('panelResultados');
+            panel.classList.add('visible');
+            panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        /**
+         * FUNCIÓN: limpiarTodo()
+         * Resetea todos los campos a 0 y oculta los resultados.
+         */
+        function limpiarTodo() {
+            // Poner todos los inputs en 0
+            var inputs = document.querySelectorAll('.producto input');
+            inputs.forEach(function(input) {
+                input.value = 0;
+                input.classList.remove('tiene-valor');
+            });
+
+            // Ocultar el panel de resultados
+            document.getElementById('panelResultados').classList.remove('visible');
+
+            // Volver al inicio de la página
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ========================================
+        // EVENTOS ADICIONALES
+        // ========================================
+
+        /**
+         * Resaltar visualmente los campos que tienen un valor mayor a 0.
+         * Esto ayuda al usuario a identificar rápidamente qué productos ha ingresado.
+         */
+        document.querySelectorAll('.producto input').forEach(function(input) {
+            input.addEventListener('input', function() {
+                var valor = parseInt(this.value) || 0;
+                if (valor > 0) {
+                    this.classList.add('tiene-valor');
+                } else {
+                    this.classList.remove('tiene-valor');
+                }
+            });
+
+            // Al hacer clic en el campo, seleccionar todo el texto para facilitar la edición
+            input.addEventListener('focus', function() {
+                this.select();
+            });
+        });
+    </script>
+
+</body>
+</html>
