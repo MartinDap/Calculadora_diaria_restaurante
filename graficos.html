@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gráficos de Ventas - La Panca</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Josefin+Sans:wght@400;600;700&display=swap">
+    <link rel="stylesheet" href="estilos.css">
+    <script>document.documentElement.dataset.tema = localStorage.getItem('tema') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro');</script>
+    <style>
+        .contenedor { padding-bottom: 48px; }
+        .filtros {
+            display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+            background: var(--tarjeta); border: 1px solid var(--borde); border-radius: var(--radio);
+            box-shadow: var(--sombra); padding: 10px 12px; margin-bottom: 18px;
+            position: sticky; top: 72px; z-index: 50;
+        }
+        .filtros .pildoras { display: flex; gap: 4px; background: var(--tarjeta-2); border-radius: 999px; padding: 4px; flex-wrap: wrap; }
+        .filtros button {
+            padding: 8px 14px; border: none; background: transparent; border-radius: 999px;
+            cursor: pointer; font-family: inherit; font-size: 0.85rem; font-weight: 600; color: var(--texto-2);
+        }
+        .filtros button:hover { color: var(--texto); }
+        .filtros button.activo { background: var(--marca); color: #fff; }
+        .filtros input[type=date] { padding: 7px 10px; font-size: 0.85rem; border-radius: 999px; }
+        .filtros .rango-texto { font-size: 0.82rem; color: var(--texto-2); margin-left: auto; }
+
+        .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+
+        .rejilla-graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 18px; }
+        .panel {
+            background: var(--tarjeta); border: 1px solid var(--borde); border-radius: var(--radio);
+            box-shadow: var(--sombra); padding: 20px; min-width: 0;
+        }
+        .panel.ancho { grid-column: 1 / -1; }
+        .panel h2 { font-size: 1.05rem; color: var(--texto); font-weight: 700; }
+        .panel .sub { font-size: 0.82rem; color: var(--texto-2); margin: 4px 0 14px; }
+        .panel .controles { margin: 8px 0 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+        svg.grafico { display: block; overflow: visible; font-family: inherit; }
+        svg.grafico .etiqueta { font-size: 12px; fill: var(--texto); }
+        svg.grafico .valor { font-size: 12px; fill: var(--texto-2); font-variant-numeric: tabular-nums; }
+        svg.grafico .eje-texto { font-size: 11px; fill: var(--texto-3); font-variant-numeric: tabular-nums; }
+        svg.grafico .rejilla { stroke: var(--rejilla); stroke-width: 1; stroke-dasharray: 4 4; }
+        svg.grafico .eje { stroke: var(--borde); stroke-width: 1; }
+        svg.grafico .guia { stroke: var(--texto-3); stroke-width: 1; stroke-dasharray: 3 3; }
+
+        .leyenda { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.82rem; color: var(--texto); margin-bottom: 10px; }
+        .leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+
+        .tooltip-grafico {
+            position: fixed; z-index: 300; pointer-events: none; display: none;
+            background: #161412; color: #fff; border-radius: 12px; padding: 9px 12px;
+            font-size: 0.82rem; line-height: 1.5; box-shadow: 0 8px 24px rgba(0,0,0,0.25); max-width: 260px;
+            font-variant-numeric: tabular-nums;
+        }
+        .tooltip-grafico span { color: #c9c3bc; }
+        .tooltip-grafico .punto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+
+        details.ver-datos { margin-top: 12px; font-size: 0.82rem; }
+        details.ver-datos summary { cursor: pointer; color: var(--texto-2); font-weight: 600; }
+        .sin-datos { color: var(--texto-3); font-size: 0.9rem; padding: 24px 0; text-align: center; }
+        .vacio-total { background: var(--tarjeta); border: 1px dashed var(--borde); border-radius: var(--radio); padding: 28px; text-align: center; color: var(--texto-2); }
+        .panel select { max-width: 100%; border-radius: 999px; }
+        @media (max-width: 760px) {
+            .filtros { position: static; }
+            .filtros .rango-texto { margin-left: 0; width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-fila">
+            <a class="marca" href="index.html"><span class="logo">LA<br>PANCA</span><span class="marca-txt">La Panca<small>Pollería &amp; Parrillas</small></span></a>
+            <nav class="pestanas" aria-label="Secciones">
+                <a href="index.html">Caja del día</a>
+                <a class="activa" href="graficos.html" aria-current="page">Gráficos</a>
+            </nav>
+            <button class="boton-icono" id="btnTema" type="button" aria-label="Cambiar tema claro u oscuro">🌙</button>
+        </div>
+    </header>
+
+    <div class="contenedor">
+        <div class="bienvenida">
+            <div>
+                <h1>¿Cómo va La Panca<span>?</span></h1>
+                <p>Qué se vende más, qué deja más plata y en qué se gasta.</p>
+            </div>
+        </div>
+
+        <div class="filtros" id="filtros">
+            <div class="pildoras">
+                <button data-rango="7">7 días</button>
+                <button data-rango="30">30 días</button>
+                <button data-rango="mes">Este mes</button>
+                <button data-rango="mesPasado">Mes pasado</button>
+                <button data-rango="anio">Este año</button>
+                <button data-rango="todo">Todo</button>
+            </div>
+            <input type="date" id="desde" aria-label="Desde"> <input type="date" id="hasta" aria-label="Hasta">
+            <span class="rango-texto" id="rangoTexto"></span>
+        </div>
+
+        <div id="sinDatos" class="vacio-total" hidden>
+            Todavía no hay días guardados en la nube. Llena la calculadora o sube el historial desde
+            <a href="index.html">la calculadora</a> → “Copias y archivos” → “Subir historial o copia”.
+        </div>
+
+        <div id="contenido">
+            <div class="kpis">
+                <div class="tarjeta"><div class="cab"><div class="etq">Ventas</div><span class="ico">📈</span></div><div class="val" id="kVentas"></div><div class="nota" id="kVentasNota"></div></div>
+                <div class="tarjeta"><div class="cab"><div class="etq">Gastos</div><span class="ico">🧾</span></div><div class="val" id="kGastos"></div><div class="nota" id="kGastosNota"></div></div>
+                <div class="tarjeta destacada"><div class="cab"><div class="etq">Ganancia real</div><span class="ico">✅</span></div><div class="val" id="kGanancia"></div><div class="nota" id="kGananciaNota"></div></div>
+                <div class="tarjeta"><div class="cab"><div class="etq">Pollos vendidos</div><span class="ico">🍗</span></div><div class="val" id="kPollos"></div><div class="nota" id="kPollosNota"></div></div>
+                <div class="tarjeta"><div class="cab"><div class="etq">Mejor día</div><span class="ico">⭐</span></div><div class="val" id="kMejor" style="font-size:1.2rem;"></div><div class="nota" id="kMejorNota"></div></div>
+            </div>
+
+            <div class="rejilla-graficos">
+                <div class="panel ancho">
+                    <h2>¿Cuánto vendo y cuánto gasto cada día?</h2>
+                    <p class="sub">Ventas y gastos por día, en soles. Pasa el dedo o el mouse para ver la ganancia del día.</p>
+                    <div id="gLinea"></div>
+                </div>
+
+                <div class="panel">
+                    <h2>¿Qué plato se vende más?</h2>
+                    <p class="sub">Unidades vendidas en el período</p>
+                    <div id="gPlatos"></div>
+                </div>
+
+                <div class="panel">
+                    <h2>¿Qué bebida se vende más?</h2>
+                    <p class="sub">Unidades vendidas en el período</p>
+                    <div id="gBebidas"></div>
+                </div>
+
+                <div class="panel ancho">
+                    <h2>¿Qué me deja más plata?</h2>
+                    <p class="sub">Lo que entró por cada producto (cantidad × precio)</p>
+                    <div id="gIngresos"></div>
+                </div>
+
+                <div class="panel ancho">
+                    <h2>¿Cuántos vendí cada día?</h2>
+                    <div class="controles">
+                        <label for="selProducto" class="sub" style="margin:0;">Producto:</label>
+                        <select id="selProducto"></select>
+                    </div>
+                    <div id="gProductoDia"></div>
+                </div>
+
+                <div class="panel">
+                    <h2>¿Cuántos pollos se van por día?</h2>
+                    <p class="sub">Pollos enteros equivalentes (8 octavos = 1 pollo)</p>
+                    <div id="gPollosDia"></div>
+                </div>
+
+                <div class="panel">
+                    <h2>¿Qué día de la semana vendo más?</h2>
+                    <p class="sub">Venta promedio por día de la semana</p>
+                    <div id="gSemana"></div>
+                </div>
+
+                <div class="panel">
+                    <h2>¿Cómo van los meses?</h2>
+                    <p class="sub">Ventas totales por mes</p>
+                    <div id="gMeses"></div>
+                </div>
+
+                <div class="panel">
+                    <h2>¿De dónde sale la plata?</h2>
+                    <p class="sub">Reparto de las ventas por tipo de producto</p>
+                    <div id="gCategorias"></div>
+                </div>
+
+                <div class="panel ancho">
+                    <h2>¿En qué gasto más?</h2>
+                    <p class="sub" id="gGastosSub">Total por tipo de gasto</p>
+                    <div id="gGastos"></div>
+                </div>
+
+                <div class="panel ancho">
+                    <h2>Ver un día</h2>
+                    <div class="controles">
+                        <select id="selDia"></select>
+                    </div>
+                    <div id="detalleDia"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+    <script src="config-nube.js"></script>
+    <script src="datos.js"></script>
+    <script src="nube.js"></script>
+    <script src="graficos.js"></script>
+    <script>
+        var $ = function (id) { return document.getElementById(id); };
+        var todos = [];          // todos los días de la base de datos
+        var rango = { desde: null, hasta: null };
+        var COLOR_CAT = { 'Pollos y combos': 'var(--serie-1)', 'Bebidas': 'var(--serie-2)', 'Guarniciones': 'var(--serie-3)', 'Platos a la carta': 'var(--serie-4)' };
+        var MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+        function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+        function sumarDias(iso, n) { var d = desdeISO(iso); d.setDate(d.getDate() + n); return fechaISO(d); }
+        function unidades(n) { return n.toLocaleString('es-PE') + (n === 1 ? ' unidad' : ' unidades'); }
+        // Si el período abarca más de un año, se agrega el año para no confundir junio 2024 con junio 2025
+        function etiquetaDia(iso) { var d = desdeISO(iso); var a = rango.desde.slice(0, 4) !== rango.hasta.slice(0, 4) ? ' ' + String(d.getFullYear()).slice(2) : ''; return d.getDate() + ' ' + MESES_CORTOS[d.getMonth()] + a; }
+
+        // ---------- Filtros de período ----------
+        function fijarRango(tipo) {
+            var hoy = fechaISO(new Date());
+            var ultimo = todos.length ? todos[todos.length - 1].fecha : hoy;
+            var primero = todos.length ? todos[0].fecha : hoy;
+            var d = new Date();
+            if (tipo === '7') rango = { desde: sumarDias(hoy, -6), hasta: hoy };
+            else if (tipo === '30') rango = { desde: sumarDias(hoy, -29), hasta: hoy };
+            else if (tipo === 'mes') rango = { desde: fechaISO(new Date(d.getFullYear(), d.getMonth(), 1)), hasta: hoy };
+            else if (tipo === 'mesPasado') rango = { desde: fechaISO(new Date(d.getFullYear(), d.getMonth() - 1, 1)), hasta: fechaISO(new Date(d.getFullYear(), d.getMonth(), 0)) };
+            else if (tipo === 'anio') rango = { desde: d.getFullYear() + '-01-01', hasta: hoy };
+            else rango = { desde: primero, hasta: ultimo < hoy ? hoy : ultimo };
+            document.querySelectorAll('#filtros button').forEach(function (b) { b.classList.toggle('activo', b.getAttribute('data-rango') === tipo); });
+            $('desde').value = rango.desde; $('hasta').value = rango.hasta;
+            pintar();
+        }
+        $('filtros').addEventListener('click', function (e) { var t = e.target.getAttribute('data-rango'); if (t) fijarRango(t); });
+        ['desde', 'hasta'].forEach(function (id) {
+            $(id).addEventListener('change', function () {
+                if (!$('desde').value || !$('hasta').value) return;
+                rango = { desde: $('desde').value, hasta: $('hasta').value };
+                if (rango.desde > rango.hasta) rango = { desde: rango.hasta, hasta: rango.desde };
+                document.querySelectorAll('#filtros button').forEach(function (b) { b.classList.remove('activo'); });
+                pintar();
+            });
+        });
+
+        // ---------- Pintar todo ----------
+        function pintar() {
+            Graficos.ocultarTip();
+            var dias = todos.filter(function (d) { return d.fecha >= rango.desde && d.fecha <= rango.hasta; });
+            $('rangoTexto').textContent = fechaCorta(rango.desde) + ' al ' + fechaCorta(rango.hasta) + ' · ' + dias.length + (dias.length === 1 ? ' día con datos' : ' días con datos');
+
+            // Totales y acumulados por producto
+            var tot = { ventas: 0, gastos: 0, octavos: 0 }, diasConGasto = 0, ventasDiasConGasto = 0;
+            var prod = {}, gastos = {}, cats = {}, mejor = null;
+            dias.forEach(function (d) {
+                var t = totalesDia(d);
+                d._t = t;
+                tot.ventas += t.ventas; tot.gastos += t.gastos; tot.octavos += t.octavos;
+                if (d.gastos.length) { diasConGasto++; ventasDiasConGasto += t.ventas; }
+                if (!mejor || t.ventas > mejor._t.ventas) mejor = d;
+                d.ventas.forEach(function (v) {
+                    var cat = categoriaActual(v.categoria);
+                    var p = prod[v.id] || (prod[v.id] = { id: v.id, nombre: v.nombre, categoria: v.categoria, cantidad: 0, importe: 0 });
+                    p.nombre = v.nombre; p.categoria = cat;   // el nombre más reciente
+                    p.cantidad += v.cantidad; p.importe += v.cantidad * v.precio;
+                    cats[cat] = (cats[cat] || 0) + v.cantidad * v.precio;
+                });
+                d.gastos.forEach(function (g) { gastos[g.concepto] = (gastos[g.concepto] || 0) + g.monto; });
+            });
+
+            // KPIs
+            $('kVentas').textContent = soles(tot.ventas);
+            $('kVentasNota').textContent = dias.length ? 'Promedio ' + soles(Math.round(tot.ventas / dias.length)) + ' por día' : '';
+            $('kGastos').textContent = soles(tot.gastos);
+            $('kGastosNota').textContent = diasConGasto ? diasConGasto + ' de ' + dias.length + ' días ' + (diasConGasto === 1 ? 'tiene' : 'tienen') + ' gastos anotados' : 'Aún no hay gastos anotados';
+            if (diasConGasto) {
+                var g = ventasDiasConGasto - tot.gastos;
+                $('kGanancia').textContent = soles(g);
+                $('kGanancia').className = 'val' + (g < 0 ? ' negativo' : '');
+                $('kGananciaNota').textContent = diasConGasto < dias.length ? 'Solo ' + (diasConGasto === 1 ? 'del día' : 'de los ' + diasConGasto + ' días') + ' con gastos anotados' : 'Ventas − gastos';
+            } else {
+                $('kGanancia').textContent = '—';
+                $('kGanancia').className = 'val';
+                $('kGananciaNota').textContent = 'Anota los gastos en la calculadora para verla';
+            }
+            $('kPollos').textContent = (tot.octavos / 8).toLocaleString('es-PE', { maximumFractionDigits: 1 });
+            $('kPollosNota').textContent = dias.length ? 'Promedio ' + (tot.octavos / 8 / dias.length).toLocaleString('es-PE', { maximumFractionDigits: 1 }) + ' pollos por día' : '';
+            $('kMejor').textContent = mejor ? fechaCorta(mejor.fecha) + ' · ' + DIAS_SEMANA[desdeISO(mejor.fecha).getDay()] : '—';
+            $('kMejorNota').textContent = mejor ? 'Vendiste ' + soles(mejor._t.ventas) : '';
+
+            // 1. Ventas y gastos por día (todos los días del rango, los sin datos quedan vacíos)
+            var porFecha = {};
+            dias.forEach(function (d) { porFecha[d.fecha] = d; });
+            var etiquetas = [], tips = [], sVentas = [], sGastos = [];
+            var hayGastos = diasConGasto > 0;
+            if (dias.length) {
+                // la línea empieza en el primer día con datos (no se dibujan días vacíos antes)
+                var inicio = dias[0].fecha > rango.desde ? dias[0].fecha : rango.desde;
+                var conAnio = desdeISO(rango.hasta) - desdeISO(inicio) > 200 * 864e5;
+                for (var f = inicio; f <= rango.hasta; f = sumarDias(f, 1)) {
+                    var d = porFecha[f];
+                    var fd = desdeISO(f);
+                    etiquetas.push(conAnio ? MESES_CORTOS[fd.getMonth()] + ' ' + String(fd.getFullYear()).slice(2) : etiquetaDia(f));
+                    tips.push(fechaLarga(f) + (d ? (d.gastos.length ? ' · Ganancia: ' + soles(d._t.ganancia) : '') : ' · sin datos'));
+                    sVentas.push(d ? d._t.ventas : null);
+                    sGastos.push(d && d.gastos.length ? d._t.gastos : null);
+                }
+            }
+            var series = [{ nombre: 'Ventas', valores: sVentas, color: 'var(--serie-1)' }];
+            if (hayGastos) series.push({ nombre: 'Gastos', valores: sGastos, color: 'var(--serie-2)' });
+            Graficos.lineas($('gLinea'), etiquetas, tips, series, soles, solesCorto);
+
+            // 2 y 3. Ranking de platos y bebidas por unidades
+            var lista = Object.keys(prod).map(function (k) { return prod[k]; });
+            var platos = lista.filter(function (p) { return p.categoria !== 'Bebidas'; }).sort(function (a, b) { return b.cantidad - a.cantidad; });
+            var bebidas = lista.filter(function (p) { return p.categoria === 'Bebidas'; }).sort(function (a, b) { return b.cantidad - a.cantidad; });
+            var aBarra = function (p) {
+                return { etiqueta: p.nombre, valor: p.cantidad, detalle: soles(p.importe) + ' en ventas · ' + (p.cantidad / Math.max(1, dias.length)).toLocaleString('es-PE', { maximumFractionDigits: 1 }) + ' por día', extra: [soles(p.importe)] };
+            };
+            Graficos.barrasH($('gPlatos'), platos.map(aBarra), function (v) { return v.toLocaleString('es-PE'); }, ['Plato', 'Unidades', 'Ventas']);
+            Graficos.barrasH($('gBebidas'), bebidas.map(aBarra), function (v) { return v.toLocaleString('es-PE'); }, ['Bebida', 'Unidades', 'Ventas']);
+
+            // 4. Ingresos por producto
+            var porImporte = lista.slice().sort(function (a, b) { return b.importe - a.importe; });
+            Graficos.barrasH($('gIngresos'), porImporte.map(function (p) {
+                return { etiqueta: p.nombre, valor: p.importe, detalle: unidades(p.cantidad) + ' · ' + (p.importe * 100 / Math.max(1, tot.ventas)).toFixed(1) + '% de todas las ventas', extra: [(p.importe * 100 / Math.max(1, tot.ventas)).toFixed(1) + '%'] };
+            }), solesCorto, ['Producto', 'Ventas', '% del total']);
+
+            // 5. Producto elegido por día
+            var sel = $('selProducto'), elegido = sel.value || 'octavo_pollo';
+            var opciones = lista.slice().sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
+            if (!opciones.some(function (p) { return p.id === elegido; }) && opciones.length) elegido = platos.length ? platos[0].id : opciones[0].id;
+            sel.innerHTML = opciones.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === elegido ? ' selected' : '') + '>' + esc(p.nombre) + '</option>'; }).join('');
+            pintarProductoDia(dias, elegido);
+
+            // 6. Pollos por día
+            Graficos.columnas($('gPollosDia'), dias.map(function (d) {
+                return { etiqueta: etiquetaDia(d.fecha), tipEtiqueta: fechaLarga(d.fecha), valor: d._t.octavos / 8, tip: d._t.octavos + ' octavos' };
+            }), function (v) { return v.toLocaleString('es-PE', { maximumFractionDigits: 2 }) + ' pollos'; }, { fmtEje: function (v) { return v.toLocaleString('es-PE', { maximumFractionDigits: 1 }); }, cabeceras: ['Día', 'Pollos'] });
+
+            // 7. Día de la semana (promedio). Empieza en lunes.
+            var semana = [1, 2, 3, 4, 5, 6, 0].map(function (n) { return { n: n, total: 0, dias: 0 }; });
+            dias.forEach(function (d) { var s = semana.find(function (x) { return x.n === desdeISO(d.fecha).getDay(); }); s.total += d._t.ventas; s.dias++; });
+            Graficos.columnas($('gSemana'), semana.map(function (s) {
+                return { etiqueta: DIAS_SEMANA[s.n].slice(0, 3), tipEtiqueta: DIAS_SEMANA[s.n], valor: s.dias ? Math.round(s.total / s.dias) : 0, tip: s.dias ? 'Promedio de ' + s.dias + (s.dias === 1 ? ' día' : ' días') : 'Sin datos (¿descanso?)' };
+            }), soles, { fmtEje: solesCorto, cabeceras: ['Día', 'Venta promedio'] });
+
+            // 8. Meses
+            var meses = {};
+            dias.forEach(function (d) { var k = d.fecha.slice(0, 7); var m = meses[k] || (meses[k] = { ventas: 0, gastos: 0, dias: 0 }); m.ventas += d._t.ventas; m.dias++; });
+            Graficos.columnas($('gMeses'), Object.keys(meses).sort().map(function (k) {
+                var p = k.split('-'), m = meses[k];
+                return { etiqueta: MESES_CORTOS[+p[1] - 1] + ' ' + p[0].slice(2), tipEtiqueta: MESES[+p[1] - 1] + ' ' + p[0], valor: m.ventas, tip: m.dias + ' días con datos · promedio ' + soles(Math.round(m.ventas / m.dias)) + ' por día' };
+            }), soles, { fmtEje: solesCorto, cabeceras: ['Mes', 'Ventas'] });
+
+            // 9. Categorías
+            Graficos.apilada($('gCategorias'), Object.keys(cats).sort(function (a, b) { return cats[b] - cats[a]; }).map(function (c) {
+                return { etiqueta: c, valor: cats[c], color: COLOR_CAT[c] || '#8a8984' };
+            }), soles);
+
+            // 10. Gastos por concepto
+            var listaGastos = Object.keys(gastos).map(function (k) { return { etiqueta: k, valor: gastos[k] }; }).sort(function (a, b) { return b.valor - a.valor; });
+            $('gGastosSub').textContent = tot.gastos ? 'Total por tipo de gasto · ' + soles(tot.gastos) + ' en el período' : 'Total por tipo de gasto';
+            listaGastos.forEach(function (g) { g.detalle = (g.valor * 100 / tot.gastos).toFixed(1) + '% de los gastos'; g.extra = [(g.valor * 100 / tot.gastos).toFixed(1) + '%']; g.color = 'var(--serie-2)'; });
+            if (listaGastos.length) Graficos.barrasH($('gGastos'), listaGastos, soles, ['Gasto', 'Total', '% del total']);
+            else $('gGastos').innerHTML = '<p class="sin-datos">No hay gastos anotados en este período. Se llenan en la sección “Gastos del día” de la calculadora.</p>';
+
+            // 11. Ver un día
+            var selDia = $('selDia'), diaElegido = selDia.value;
+            var ordenados = dias.slice().reverse();
+            if (!ordenados.some(function (d) { return d.fecha === diaElegido; })) diaElegido = ordenados.length ? ordenados[0].fecha : '';
+            selDia.innerHTML = ordenados.map(function (d) { return '<option value="' + d.fecha + '"' + (d.fecha === diaElegido ? ' selected' : '') + '>' + fechaLarga(d.fecha) + ' · ' + solesCorto(d._t.ventas) + '</option>'; }).join('');
+            pintarDia(diaElegido);
+        }
+
+        function pintarProductoDia(dias, id) {
+            var nombre = '';
+            var items = dias.map(function (d) {
+                var v = d.ventas.find(function (x) { return x.id === id; });
+                if (v) nombre = v.nombre;
+                return { etiqueta: etiquetaDia(d.fecha), tipEtiqueta: fechaLarga(d.fecha), valor: v ? v.cantidad : 0, tip: v ? soles(v.cantidad * v.precio) + ' en ventas' : 'No se vendió' };
+            });
+            Graficos.columnas($('gProductoDia'), items, function (v) { return v.toLocaleString('es-PE') + ' vendidos'; },
+                { fmtEje: function (v) { return Math.round(v).toLocaleString('es-PE'); }, cabeceras: ['Día', nombre || 'Cantidad'] });
+        }
+        $('selProducto').addEventListener('change', function () {
+            pintarProductoDia(todos.filter(function (d) { return d.fecha >= rango.desde && d.fecha <= rango.hasta; }), this.value);
+        });
+
+        function pintarDia(fecha) {
+            var d = todos.find(function (x) { return x.fecha === fecha; });
+            if (!d) { $('detalleDia').innerHTML = '<p class="sin-datos">Elige un día.</p>'; return; }
+            var t = totalesDia(d);
+            var h = '<div class="resumen-grid">' +
+                '<div class="tarjeta"><div class="etq">Ventas</div><div class="val">' + soles(t.ventas) + '</div></div>' +
+                '<div class="tarjeta"><div class="etq">Gastos</div><div class="val">' + soles(t.gastos) + '</div></div>' +
+                '<div class="tarjeta"><div class="etq">Ganancia</div><div class="val' + (t.ganancia < 0 ? ' negativo' : '') + '">' + soles(t.ganancia) + '</div></div>' +
+                '<div class="tarjeta"><div class="etq">Pollos</div><div class="val">' + (t.octavos / 8).toLocaleString('es-PE', { maximumFractionDigits: 2 }) + '</div><div class="nota">' + t.octavos + ' octavos</div></div></div>';
+            h += '<div style="overflow-x:auto;"><table class="tabla"><thead><tr><th>Producto</th><th class="num">Cantidad</th><th class="num">Precio</th><th class="num">Importe</th></tr></thead><tbody>';
+            d.ventas.slice().sort(function (a, b) { return b.cantidad * b.precio - a.cantidad * a.precio; }).forEach(function (v) {
+                h += '<tr><td>' + esc(v.nombre) + '</td><td class="num">' + v.cantidad + '</td><td class="num">' + soles(v.precio) + '</td><td class="num">' + soles(v.cantidad * v.precio) + '</td></tr>';
+            });
+            d.gastos.forEach(function (g) { h += '<tr><td>🧾 ' + esc(g.concepto) + '</td><td></td><td></td><td class="num negativo">- ' + soles(g.monto) + '</td></tr>'; });
+            h += '</tbody></table></div>';
+            if (d.cajaInicial || d.digital) h += '<p class="ayuda">Empezó con ' + soles(d.cajaInicial) + ' y cerró con ' + soles(t.plataFinal) + (d.digital ? ' (' + soles(t.digital) + ' por Yape/Plin, ' + soles(t.efectivo) + ' en efectivo)' : '') + '.</p>';
+            h += '<p class="ayuda"><a href="index.html#' + d.fecha + '">Abrir este día en la calculadora para corregirlo</a></p>';
+            $('detalleDia').innerHTML = h;
+        }
+        $('selDia').addEventListener('change', function () { pintarDia(this.value); });
+
+        // Redibujar al cambiar el ancho de la pantalla
+        var anchoPrevio = window.innerWidth, tRes = null;
+        window.addEventListener('resize', function () {
+            if (window.innerWidth === anchoPrevio) return;
+            anchoPrevio = window.innerWidth;
+            clearTimeout(tRes); tRes = setTimeout(pintar, 200);
+        });
+
+        // ---------- Inicio ----------
+        function cargarTodo(primeraVez) {
+            return DB.dias().then(function (dias) {
+                todos = dias.sort(function (a, b) { return a.fecha < b.fecha ? -1 : 1; });
+                var vacio = !todos.length;
+                $('sinDatos').hidden = !vacio; $('contenido').hidden = vacio; $('filtros').hidden = vacio;
+                if (vacio) return;
+                if (primeraVez || !rango.desde) {
+                    // Si hay datos en los últimos 30 días se muestran esos; si no, todo el historial
+                    var hace30 = sumarDias(fechaISO(new Date()), -29);
+                    fijarRango(todos[todos.length - 1].fecha >= hace30 ? '30' : 'todo');
+                } else {
+                    pintar();   // mismo período elegido, con los datos nuevos
+                }
+            });
+        }
+        Nube.listo.then(function () { return cargarTodo(true); }).catch(function (e) {
+            $('sinDatos').hidden = false;
+            $('sinDatos').textContent = 'No se pudo leer la nube: ' + e.message + '. Revisa el internet y vuelve a abrir la página.';
+            $('contenido').hidden = true;
+        });
+        // Al volver a la pantalla, traer lo último que se anotó (en este u otro celular)
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden && todos.length) cargarTodo(false).catch(function () {});
+        });
+    </script>
+</body>
+</html>
