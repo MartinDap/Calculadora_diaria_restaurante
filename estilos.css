@@ -233,6 +233,26 @@ input[type=number]::-webkit-inner-spin-button { opacity: 0.4; }
 .barra-totales .dato .val { font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
 .barra-totales .dato.final .val { color: #f0b27a; }
 .barra-totales .estado { font-size: 0.7rem; color: #8fd18f; text-align: center; padding: 2px 0 8px; }
+.barra-totales .estado.pendiente { color: #f0b27a; font-weight: 600; }
+.barra-totales .estado.error { color: #ff8a7a; font-weight: 600; }
+.barra-totales .fila { grid-template-columns: repeat(4, 1fr) auto; align-items: center; }
+.boton-subir {
+    padding: 12px 22px; border-radius: 999px; border: 1px solid #f0b27a;
+    background: #eb6834; color: #fff; font-family: inherit; font-weight: 700; font-size: 0.95rem;
+    cursor: pointer; white-space: nowrap;
+}
+.boton-subir:hover { filter: brightness(1.08); }
+.boton-subir:disabled { background: transparent; color: #8fd18f; border-color: #3a3632; cursor: default; filter: none; }
+
+/* ---------- Ventana para revisar antes de subir ---------- */
+.revision { width: min(560px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
+.revision .cuerpo-revision { overflow-y: auto; margin: 6px -6px 0; padding: 0 6px; }
+.revision h3 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--texto-2); margin: 16px 0 6px; }
+.revision .linea { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px dashed var(--borde); font-variant-numeric: tabular-nums; }
+.revision .linea.total { border-bottom: none; font-weight: 700; }
+.revision .linea.final { font-size: 1.1rem; font-weight: 700; color: var(--marca); border-bottom: none; padding-top: 10px; }
+.revision .alerta { background: color-mix(in srgb, var(--peligro) 12%, transparent); color: var(--peligro); border-radius: 12px; padding: 10px 12px; font-size: 0.88rem; margin-top: 12px; }
+.revision .botones { margin-top: 16px; justify-content: flex-end; }
 
 /* ---------- Resumen / KPI ---------- */
 .resumen-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 14px; }
@@ -291,11 +311,12 @@ table.tabla td.num, table.tabla th.num { text-align: right; }
     .marca-txt small { display: none; }
     .pestanas { order: 3; width: 100%; justify-content: center; }
     .pestanas a { flex: 1; text-align: center; padding: 8px 10px; }
-    .contenedor { padding: 4px 12px 150px; }
+    .contenedor { padding: 4px 12px 200px; }
     .bienvenida h1 { font-size: 1.8rem; }
     .seccion { padding: 14px; border-radius: 18px; }
     .productos-grid { grid-template-columns: 1fr; }
     .barra-totales .fila { grid-template-columns: repeat(2, 1fr); padding: 10px 14px 4px; }
+    .barra-totales .boton-subir { grid-column: 1 / -1; width: 100%; margin-top: 4px; }
     .tarjeta .val { font-size: 1.3rem; }
 }
 

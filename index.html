@@ -113,7 +113,7 @@
         <details class="plegable">
             <summary>💾 Copias y archivos</summary>
             <div class="cuerpo">
-                <p class="ayuda" style="margin:0 0 10px;">Todo se guarda solo en la nube (Supabase) y se ve igual en cualquier celular o computadora donde entres con tu cuenta: no necesitas descargar ni subir archivos. Esto es opcional: una copia en archivo por si acaso, el CSV para Excel, o subir el historial del Excel una sola vez.</p>
+                <p class="ayuda" style="margin:0 0 10px;">Lo que subes con el botón "Subir datos" queda en la nube (Supabase) y se ve igual en cualquier celular o computadora donde entres con tu cuenta: no necesitas descargar ni subir archivos. Esto es opcional: una copia en archivo por si acaso, el CSV para Excel, o subir el historial del Excel una sola vez.</p>
                 <p class="ayuda" id="infoBase" style="margin:0 0 12px;"></p>
                 <div class="botones">
                     <button class="boton secundario" id="btnExportar">⬇️ Descargar una copia</button>
@@ -132,11 +132,25 @@
             <div class="dato"><div class="etq">Ventas</div><div class="val" id="bVentas"></div></div>
             <div class="dato"><div class="etq">Gastos</div><div class="val" id="bGastos"></div></div>
             <div class="dato final"><div class="etq">Tengo al cierre</div><div class="val" id="bPlata"></div></div>
+            <button type="button" class="boton-subir" id="btnSubir" disabled>✓ Todo subido</button>
         </div>
         <div class="estado" id="estadoGuardado"></div>
     </div>
 
     <div class="aviso" id="aviso"></div>
+
+    <!-- ===== VENTANA PARA REVISAR ANTES DE SUBIR ===== -->
+    <div class="fondo-modal" id="modalRevision" role="dialog" aria-modal="true" aria-labelledby="tituloRevision" hidden>
+        <div class="caja-modal revision">
+            <h2 id="tituloRevision">Revisa antes de subir</h2>
+            <p class="ayuda" style="margin-top:0">Vuelve a mirar las cantidades y los montos. Si algo está mal, presiona <strong>Corregir</strong>.</p>
+            <div class="cuerpo-revision" id="cuerpoRevision"></div>
+            <div class="botones">
+                <button type="button" class="boton secundario" id="btnCorregir">✏️ Corregir</button>
+                <button type="button" class="boton" id="btnConfirmarSubir">✅ Sí, está bien: subir</button>
+            </div>
+        </div>
+    </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
     <script src="config-nube.js"></script>
@@ -148,8 +162,7 @@
         // ========================================
         var productos = [];        // catálogo vigente
         var estado = null;         // datos del día que se está llenando
-        var tocado = false;        // el usuario cambió algo (solo entonces se guarda)
-        var temporizador = null;
+        var tocado = false;        // hay cambios en pantalla que todavía no se subieron
 
         var $ = function (id) { return document.getElementById(id); };
 
@@ -207,6 +220,7 @@
                 $('ayudaCaja').textContent = ayuda;
                 $('fechaTexto').textContent = fechaLarga(fecha) + (guardado ? ' · día guardado' : ' · día nuevo');
                 pintarTodo();
+                pintarEstado(guardado ? 'Este día ya está en la nube.' : 'Anota las ventas y gastos; al final presiona "Subir datos".');
             });
         }
 
@@ -346,60 +360,128 @@
         }
 
         // ========================================
-        // GUARDADO AUTOMÁTICO
+        // SUBIR DATOS (con el botón, después de revisar)
+        // Nada se guarda solo: los cambios quedan en pantalla hasta que se
+        // presiona "Subir datos" y se confirma en la ventana de revisión.
         // ========================================
-        function cambio() {
-            tocado = true;
-            recalcular();
-            $('estadoGuardado').textContent = 'Guardando…';
-            clearTimeout(temporizador);
-            temporizador = setTimeout(guardar, 600);
+        var enCurso = null, reintento = null, confirmado = false;
+
+        function hora() { var h = new Date(); return String(h.getHours()).padStart(2, '0') + ':' + String(h.getMinutes()).padStart(2, '0'); }
+        function diaVacio(dia) { return !dia.ventas.length && !dia.gastos.length && !dia.cajaInicial && !dia.digital; }
+
+        // Pinta el botón y el mensaje de la barra según haya o no cambios sin subir
+        function pintarEstado(texto, tipo) {
+            var b = $('btnSubir'), e = $('estadoGuardado');
+            b.disabled = !tocado || !!enCurso;
+            b.textContent = enCurso ? '⏳ Subiendo…' : tocado ? '⬆️ Subir datos' : '✓ Todo subido';
+            e.className = 'estado' + (tipo ? ' ' + tipo : '');
+            e.textContent = texto != null ? texto : (tocado ? 'Hay cambios sin subir. Revisa y presiona "Subir datos".' : '');
         }
 
-        // Guarda el día en la nube. Devuelve true si quedó guardado.
-        // Si no hay internet, los datos siguen en pantalla y se reintenta solo.
-        var pendiente = false, reintento = null, enCurso = null;
-        function guardar() {
-            clearTimeout(temporizador);
-            temporizador = null;
+        function cambio() {
+            tocado = true;
+            confirmado = false;          // lo nuevo todavía no se revisó
+            clearTimeout(reintento);
+            recalcular();
+            pintarEstado(null, 'pendiente');
+        }
+
+        // ---- Ventana de revisión ----
+        function linea(izq, der, clase) {
+            return '<div class="linea' + (clase ? ' ' + clase : '') + '"><span>' + izq + '</span><span>' + der + '</span></div>';
+        }
+        function abrirRevision() {
+            if (!tocado || enCurso) return;
+            var dia = armarDia(), t = totalesDia(dia), h = '';
+            h += '<p style="margin:0;font-weight:700;">📅 ' + esc(fechaLarga(dia.fecha)) + '</p>';
+            if (diaVacio(dia)) {
+                h += estado.existe
+                    ? '<div class="alerta">Este día quedó en cero. Al subir, <strong>se borra de la nube</strong>.</div>'
+                    : '<div class="alerta">No hay nada que subir: el día está vacío.</div>';
+            } else {
+                h += '<h3>💵 Empiezo con</h3>' + linea('Plata inicial en caja', soles(dia.cajaInicial));
+                h += '<h3>🍗 Ventas</h3>';
+                if (dia.ventas.length) {
+                    dia.ventas.forEach(function (v) { h += linea(v.cantidad + ' × ' + esc(v.nombre) + ' <span class="ayuda">(' + soles(v.precio) + ')</span>', soles(v.cantidad * v.precio)); });
+                    h += linea('Total ventas', soles(t.ventas), 'total');
+                } else h += '<p class="ayuda" style="margin:0">Sin ventas anotadas.</p>';
+                h += '<h3>🧾 Gastos</h3>';
+                if (dia.gastos.length) {
+                    dia.gastos.forEach(function (g) { h += linea(esc(g.concepto), soles(g.monto)); });
+                    h += linea('Total gastos', soles(t.gastos), 'total');
+                } else h += '<p class="ayuda" style="margin:0">Sin gastos anotados.</p>';
+                if (dia.digital) h += '<h3>📱 Yape / Plin</h3>' + linea('Cobrado por Yape / Plin', soles(dia.digital));
+                h += '<h3>✅ Resultado</h3>' + linea('Ganancia del día (ventas − gastos)', soles(t.ganancia));
+                if (t.octavos) h += linea('Pollos', esc(textoPollos(t.octavos)));
+                h += linea('Plata al cierre', soles(t.plataFinal), 'final');
+                if (dia.digital) h += linea('En efectivo en la caja', soles(t.efectivo));
+            }
+            $('cuerpoRevision').innerHTML = h;
+            $('btnConfirmarSubir').hidden = diaVacio(dia) && !estado.existe;
+            $('modalRevision').hidden = false;
+            $('btnCorregir').focus();
+        }
+        function cerrarRevision() { $('modalRevision').hidden = true; }
+
+        // Sube el día a la nube. Devuelve true si quedó guardado.
+        // Si falla por internet, reintenta solo (ya fue revisado y confirmado).
+        function subir() {
             if (!tocado) return Promise.resolve(true);
-            if (enCurso) return enCurso.then(function () { return guardar(); });
+            if (enCurso) return enCurso;
+            clearTimeout(reintento);
             var dia = armarDia();
             var cambiosAntes = JSON.stringify(dia);   // antes de guardar (guardarDia le agrega la hora)
-            var vacio = !dia.ventas.length && !dia.gastos.length && !dia.cajaInicial && !dia.digital;
+            var vacio = diaVacio(dia);
             // Un día vacío que nunca se guardó no se borra (así no se pisa lo que otro celular haya subido)
             var p = vacio ? (estado.existe ? DB.borrarDia(dia.fecha) : Promise.resolve()) : DB.guardarDia(dia);
-            pendiente = true;
             Nube.estado('guardando');
             enCurso = p.then(function () {
                 enCurso = null;
-                clearTimeout(reintento);
-                // si se cambió algo mientras se guardaba, falta otra vuelta
-                if (JSON.stringify(armarDia()) !== cambiosAntes) { cambio(); return true; }
-                pendiente = false;
                 estado.existe = !vacio;
-                var h = new Date();
-                $('estadoGuardado').textContent = vacio ? 'Día vacío (no se guarda)' :
-                    '✓ Guardado en la nube a las ' + String(h.getHours()).padStart(2, '0') + ':' + String(h.getMinutes()).padStart(2, '0');
-                $('fechaTexto').textContent = fechaLarga(dia.fecha) + (vacio ? ' · día nuevo' : ' · día guardado');
                 Nube.estado('ok');
                 actualizarInfoBase();
+                // si se cambió algo mientras se subía, eso queda pendiente de revisar
+                if (JSON.stringify(armarDia()) !== cambiosAntes) {
+                    confirmado = false;
+                    pintarEstado('Se subió lo revisado, pero hay cambios nuevos sin subir.', 'pendiente');
+                    return true;
+                }
+                tocado = false;
+                confirmado = false;
+                $('fechaTexto').textContent = fechaLarga(dia.fecha) + (vacio ? ' · día nuevo' : ' · día guardado');
+                pintarEstado(vacio ? 'Día borrado de la nube a las ' + hora() : '✓ Subido a la nube a las ' + hora());
+                avisar(vacio ? 'Día borrado de la nube' : 'Datos subidos a la nube');
                 return true;
             }).catch(function (e) {
                 enCurso = null;
                 var sinRed = !navigator.onLine || /internet/i.test(e.message);
-                $('estadoGuardado').textContent = '⚠️ NO SE GUARDÓ: ' + e.message + (sinRed ? '. No cierres la página; reintento solo.' : '');
-                Nube.estado(sinRed ? 'sin-internet' : 'error', sinRed ? 'Sin internet · sin guardar' : 'No se guardó');
-                clearTimeout(reintento);
-                reintento = setTimeout(guardar, 8000);
+                Nube.estado(sinRed ? 'sin-internet' : 'error', sinRed ? 'Sin internet · sin subir' : 'No se subió');
+                pintarEstado('⚠️ NO SE SUBIÓ: ' + e.message + (sinRed ? '. No cierres la página; vuelvo a intentar solo.' : '. Vuelve a presionar "Subir datos".'), 'error');
+                if (sinRed && confirmado) reintento = setTimeout(subir, 8000);
                 return false;
             });
+            pintarEstado('Subiendo a la nube…', 'pendiente');
             return enCurso;
         }
-        window.addEventListener('online', function () { if (pendiente) guardar(); });
-        // Avisar antes de cerrar si algo no llegó a la nube
+
+        $('btnSubir').addEventListener('click', abrirRevision);
+        $('btnCorregir').addEventListener('click', cerrarRevision);
+        $('modalRevision').addEventListener('click', function (e) { if (e.target === this) cerrarRevision(); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('modalRevision').hidden) cerrarRevision(); });
+        $('btnConfirmarSubir').addEventListener('click', function () {
+            cerrarRevision();
+            confirmado = true;
+            subir();
+        });
+        window.addEventListener('online', function () { if (tocado && confirmado && !enCurso) subir(); });
+
+        // Si hay cambios sin subir, preguntar antes de perderlos
+        function puedoDescartar() {
+            if (!tocado && !enCurso) return true;
+            return confirm('Tienes cambios del ' + fechaCorta(estado.fecha) + ' que NO subiste a la nube. Si sigues, se pierden.\n\n¿Descartarlos y continuar?');
+        }
         window.addEventListener('beforeunload', function (e) {
-            if (pendiente || temporizador) { guardar(); e.preventDefault(); e.returnValue = ''; }
+            if (tocado || enCurso) { e.preventDefault(); e.returnValue = ''; }
         });
 
         // ========================================
@@ -447,31 +529,27 @@
         $('cajaInicial').addEventListener('input', function () { estado.cajaInicial = aCentimos(this.value); cambio(); });
         $('digital').addEventListener('input', function () { estado.digital = aCentimos(this.value); cambio(); });
 
-        $('fecha').addEventListener('change', function () {
-            if (!this.value) return;
-            var nueva = this.value;
-            guardar().then(function (ok) {
-                if (!ok && !confirm('El día ' + fechaCorta(estado.fecha) + ' no se pudo guardar (sin internet). Si cambias de día se pierden esos cambios. ¿Cambiar igual?')) {
-                    $('fecha').value = estado.fecha;
-                    return;
-                }
-                pendiente = false;
-                return cargarDia(nueva);
-            });
-        });
+        // Cambiar de día: si hay cambios sin subir, preguntar antes de perderlos
+        function irADia(fecha) {
+            if (!estado || fecha === estado.fecha) return;
+            if (!puedoDescartar()) { $('fecha').value = estado.fecha; return; }
+            clearTimeout(reintento);
+            tocado = false; confirmado = false;
+            cargarDia(fecha);
+        }
+        $('fecha').addEventListener('change', function () { if (this.value) irADia(this.value); });
 
         $('btnLimpiar').addEventListener('click', function () {
-            if (!confirm('¿Poner en cero todas las ventas y gastos de este día?')) return;
+            if (!confirm('¿Poner en cero todas las ventas y gastos de este día?\n\nLuego presiona "Subir datos" para que también quede así en la nube.')) return;
             estado.cantidades = {}; estado.gastos = {}; estado.extras = []; estado.digital = 0;
-            tocado = true;
             pintarTodo();
-            guardar();
+            cambio();
         });
         $('btnBorrar').addEventListener('click', function () {
-            if (!confirm('¿Borrar el ' + fechaLarga(estado.fecha) + ' de la base de datos? No se puede deshacer.')) return;
-            clearTimeout(temporizador);
+            if (!confirm('¿Borrar el ' + fechaLarga(estado.fecha) + ' de la nube? No se puede deshacer.')) return;
+            clearTimeout(reintento);
             DB.borrarDia(estado.fecha).then(function () {
-                pendiente = false;
+                tocado = false; confirmado = false;
                 avisar('Día borrado');
                 actualizarInfoBase();
                 cargarDia(estado.fecha);
@@ -480,7 +558,7 @@
 
         // Al volver a la pantalla (por ejemplo después de usar otro celular), traer lo último de la nube
         function refrescar() {
-            if (pendiente || temporizador || enCurso || !estado) return;
+            if (tocado || enCurso || !estado) return;
             cargarProductos().then(function (p) {
                 productos = p.map(function (x) { return Object.assign({}, x); });
                 if (!document.getElementById('editorProductos').open) pintarEditor();
@@ -490,12 +568,11 @@
 
         window.addEventListener('hashchange', function () {
             var pedido = location.hash.slice(1);
-            if (/^\d{4}-\d{2}-\d{2}$/.test(pedido)) guardar().then(function () { return cargarDia(pedido); });
+            if (/^\d{4}-\d{2}-\d{2}$/.test(pedido)) irADia(pedido);
         });
 
-        // Guardar al salir de la pantalla; al volver, traer lo último
-        window.addEventListener('pagehide', function () { if (temporizador) guardar(); });
-        document.addEventListener('visibilitychange', function () { if (document.hidden) guardar(); else refrescar(); });
+        // Al volver a la pantalla, traer lo último (solo si no hay cambios sin subir)
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) refrescar(); });
 
         // ========================================
         // EDITOR DE PRODUCTOS Y PRECIOS
@@ -552,22 +629,25 @@
                     fechaCorta(r.primero) + ' al ' + fechaCorta(r.ultimo) + '.';
             }).catch(function () {});
         }
+        function avisoSinSubir() { if (tocado) avisar('Ojo: los cambios que no subiste no entran en el archivo'); }
         $('btnExportar').addEventListener('click', function () {
-            guardar().then(exportarRespaldo).then(function (n) { avisar('Copia descargada (' + n + ' días)'); })
+            avisoSinSubir();
+            exportarRespaldo().then(function (n) { avisar('Copia descargada (' + n + ' días)'); })
                 .catch(function (e) { alert('No se pudo descargar: ' + e.message); });
         });
-        $('btnCSV').addEventListener('click', function () { guardar().then(exportarCSV).catch(function (e) { alert('No se pudo descargar: ' + e.message); }); });
+        $('btnCSV').addEventListener('click', function () { avisoSinSubir(); exportarCSV().catch(function (e) { alert('No se pudo descargar: ' + e.message); }); });
         $('btnImportar').addEventListener('click', function () { $('archivoImportar').click(); });
         $('archivoImportar').addEventListener('change', function () {
             var archivo = this.files[0];
             this.value = '';
-            if (!archivo) return;
+            if (!archivo || !puedoDescartar()) return;
             archivo.text().then(function (texto) {
                 var reemplazar = confirm('Si un día del archivo ya existe en la nube, ¿lo reemplazo con el del archivo?\n\nAceptar = reemplazar\nCancelar = conservar el que ya está');
                 avisar('Subiendo a la nube…');
                 return importarRespaldo(texto, reemplazar);
             }).then(function (r) {
                 avisar('Se cargaron ' + r.nuevos + ' días' + (r.omitidos ? ' (' + r.omitidos + ' ya existían y se conservaron)' : ''));
+                tocado = false; confirmado = false;
                 return cargarProductos().then(function (p) { productos = p; pintarEditor(); actualizarInfoBase(); return cargarDia(estado.fecha); });
             }).catch(function (e) { alert('No se pudo cargar el archivo: ' + e.message); });
         });
